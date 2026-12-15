@@ -4,7 +4,7 @@ Save selected **Claude Code, Codex, Cursor and Google Antigravity** conversation
 
 **[Download AI Backup 0.5.2 for Apple Silicon](dist/AI-Backup-0.5.2-macOS-arm64.zip)** · macOS 14 or later · [Checksum and test results](docs/compatibility.md#release-verification-for-052) · [Similar apps](docs/market-research.md)
 
-**Delta backups** · [Send encrypted changes](docs/migration.md#send-changes-after-the-first-copy) from a Mac to a second Mac or Linux computer. In a [100-chat test](docs/compatibility.md#delta-transfers-in-050), one edit took 195 KB to transfer instead of a 7 MB vault. The size depends on how many blocks change.
+**[Cross-platform migration](#cross-platform-migration)** · Move encrypted chats from a Mac to another Mac or a Linux computer. Recover them offline, then [send later changes](#send-later-changes) without copying the whole vault again.
 
 Unzip the download and open **AI Backup.app**. This preview is ad hoc signed for local testing. Apple has not notarized it.
 
@@ -53,26 +53,53 @@ Choose **Restore → Open Backup…**, select a `.aibackup` or `.aivault` file a
 
 ![Restore showing the recovered trail map conversation and its last reply, using synthetic data](docs/images/ai-backup-restore.png)
 
-## Move a backup to another computer
+## Cross-platform migration
 
-1. In **Restore**, open a backup or a specific vault version. Click **Prepare Migration…**.
-2. Review the agents, chat count, estimated size and omissions. The copy includes **every chat in the opened version** and its saved source files. Highlighting a chat only changes the transcript view.
-3. Confirm a separate password and choose a fresh folder. After verification, copy `AI Backup.aivault` to the destination. Previous versions, schedules and Keychain access stay behind.
-4. On a Mac, open the copy in **Restore**. On Linux, follow the [reader build and recovery guide](docs/migration.md). Test recovery before deleting any originals.
+Start on a Mac. You can read conversations from all four agents on the destination computer without installing the agents there. Migration leaves agent profiles untouched. To give another agent context, export a Markdown transcript and review it before sharing. AI Backup cannot resume the original session inside an agent.
+
+| From your Mac to | What to copy | How to recover |
+| --- | --- | --- |
+| **Another Mac** | A standalone `.aibackup` or an encrypted `.aivault` | In AI Backup, choose **Restore → Open Backup…**, unlock the file and open the version you want. |
+| **Linux** | An encrypted `.aivault`. Convert a standalone `.aibackup` on the Mac first. | [Use the Linux reader](#recover-on-linux) to verify the vault and export Markdown offline. |
+
+Linux supports recovery and applying updates. [Tests covered Ubuntu 24.04](docs/compatibility.md#migration-and-recovery-in-040) on ARM64 and emulated x86-64. Windows recovery remains unverified.
+
+### Move a backup to another computer
+
+**To keep the entire version history**, [pause schedules and copy the closed vault](docs/schedules.md#move-or-recover-a-vault). Use its existing password on the destination.
+
+**To move one version or convert a standalone backup for Linux**, create a separate vault on the Mac.
+
+1. In **Restore → Open Backup…**, unlock the backup and open the version you want. Click **Prepare Migration…**.
+2. Review the chat count, size and omissions. The export includes **every chat in that version** and its saved source files. To move fewer chats, make a smaller backup first.
+3. Set a migration password and save to a fresh folder. Once verification finishes, copy the closed `AI Backup.aivault` file to the other computer. Keep the password separate. Schedules and Keychain access stay on the source Mac.
+4. On the destination, check the final reply and any capture notes before deleting the originals.
+
+### Recover on Linux
+
+The Linux reader ships as source. Follow the [build instructions](docs/migration.md#on-linux) before going offline. With `vault-reader` and the copied vault in a private folder, run these commands there. Enter the vault password when prompted.
+
+```sh
+./vault-reader list "AI Backup.aivault"
+./vault-reader verify "AI Backup.aivault" --all
+./vault-reader export "AI Backup.aivault" --latest --output recovered
+```
+
+The export creates a new `recovered` folder containing **plaintext Markdown** and, for partial backups, `Capture notes.md`. To recover an older version, replace `--latest` with `--version` followed by the ID from `list`.
 
 ### Send later changes
 
-Keep the exported vault on the source Mac. Save later **incremental backups** to its folder with its password. Running **Prepare Migration…** again starts a new vault with a different key.
+Delta transfers are manual and one-way. Keep a **separate copy of the same vault** on each computer. On the source Mac, save later incremental or scheduled backups to the folder containing the vault you copied. Running **Prepare Migration…** again creates a new key, even if you reuse the password.
 
-1. In **Restore**, unlock the sender’s vault. In the version list, choose **Export Changes…**. Pick the target and the latest version on the receiver as the base.
-2. Review the size and omissions, save the encrypted `.aidelta` file and copy it to the receiver. It requires the matching vault.
-3. On a Mac, unlock the receiver’s vault and choose **Apply Changes…**. On Linux, [use the reader’s apply command](docs/migration.md#apply-on-linux). Open both versions to verify recovery.
+1. Find the receiver’s latest version ID in **Restore** or with `vault-reader list`.
+2. On the source Mac, unlock the vault and choose **Export Changes…**. Set **Base** to the receiver’s latest version and **Send** to the version you want to transfer. Review the size and omissions, then save and copy the encrypted `.aidelta` file.
+3. On the receiving Mac, unlock the matching `.aivault`, choose **Apply Changes…**, select the delta and click **Apply to Vault…**. On Linux, [use the reader’s apply command](docs/migration.md#apply-on-linux). Verify both versions after applying the update.
+
+For example, if the receiver has Monday’s version, you can send Wednesday’s changes directly. The receiver keeps Monday and gains Wednesday. Tuesday stays on the source Mac. A delta needs its exact base. If that base is missing, [recover from a full copy](docs/migration.md#when-the-base-is-missing-or-different).
 
 ![Export Changes comparing two verified Codex versions and showing the transfer size, new data and reused data](docs/images/ai-backup-changes.png)
 
-A `.aidelta` file needs the matching vault. If **Open Backup…** asks you to open the receiving vault first, select the original `.aivault` on that computer and follow step 3.
-
-Delta transfers are manual and one-way. The receiver keeps its earlier versions. Windows remains unverified. [Migration and delta backup checklist](docs/rubypowers/plans/2026-12-14-cross-platform-migration-and-delta-backups.md)
+In a [100-chat test](docs/compatibility.md#delta-transfers-in-050), editing one chat produced a 195 KB transfer for a 7 MB vault. Savings depend on how many blocks change.
 
 ## Privacy and limits
 
@@ -102,7 +129,7 @@ The release script keeps the optimized app and the latest release ZIP in `dist/`
 ## Project documentation
 
 - [Contributor instructions](AGENTS.md) · [Built-in plugins](docs/images/ai-backup-plugins.png) · [Plugin guide](docs/plugins.md) · [Implementation checklist](docs/rubypowers/plans/2026-12-09-ai-backup.md)
-- [Migration guide](docs/migration.md) · [Vault v1 format](docs/vault-v1.md) · [Portable reader source](Packages/BackupKit/Sources/VaultReader)
+- [Migration guide](docs/migration.md) · [Migration and delta backup checklist](docs/rubypowers/plans/2026-12-14-cross-platform-migration-and-delta-backups.md) · [Vault v1 format](docs/vault-v1.md) · [Portable reader source](Packages/BackupKit/Sources/VaultReader)
 - [Compatibility and verification](docs/compatibility.md) · [Antigravity App](docs/antigravity.md) · [Cursor and Grok Build](docs/cursor-investigation.md) · [Claude recovery](docs/claude-recovery-test.md)
 - [Product design](docs/rubypowers/specs/2026-12-09-ai-backup-design.md) · [Vendor evidence](docs/vendor-evidence.md) · [Market research](docs/market-research.md)
 
