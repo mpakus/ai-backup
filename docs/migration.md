@@ -1,6 +1,6 @@
 # Move a chat backup to another computer
 
-AI Backup 0.5.1 can create a separate encrypted vault containing one verified backup version and send later changes as encrypted delta files. A Mac creates the transfers. The Mac app and the command-line reader on macOS and Ubuntu Linux can apply them. Windows remains unverified.
+AI Backup 0.5.2 can create a separate encrypted vault containing one verified backup version and send later changes as encrypted delta files. A Mac creates the transfers. The Mac app and the command-line reader on macOS and Ubuntu Linux can apply them. Windows remains unverified.
 
 ## On the source Mac
 
@@ -54,9 +54,15 @@ For example, the receiver might have Monday’s backup. The Mac saved Tuesday’
 3. Select **Review Changes**. Check the full IDs, date, agents, number of chats, partial warnings and transfer size. The target includes its saved source files. A zero-block update still carries the version’s index. Choose **Back** to skip it. A small edit can shift many block boundaries, so compare the transfer size with a full copy.
 4. Choose **Save Changes…**, then select a folder. Existing files are never overwritten. Copy the verified `.aidelta` to the receiver. The filename includes the first eight characters of each version ID.
 
+![Choose a version showing the two dates, version IDs and Export Changes and Apply Changes controls](images/ai-backup-versions.png)
+
+![Export Changes showing the selected base, target and estimated transfer size](images/ai-backup-changes.png)
+
 ### Apply on a Mac
 
-Unlock the receiver’s vault, choose **Apply Changes…** in the version list and open the delta. Review the proposed target, then choose **Apply to Vault…** and grant access to the folder containing the unlocked vault. SQLite needs the folder to save changes safely. Open both versions and check the final reply and any capture notes.
+A `.aidelta` contains only part of a backup. Opening it directly shows instructions for finding the receiving vault. In **Restore → Open Backup…**, unlock the receiver’s `.aivault`, choose **Apply Changes…** in the version list and open the delta. Review the proposed target, then choose **Apply to Vault…** and grant access to the folder containing the unlocked vault. SQLite needs the folder to save changes safely. Open both versions and check the final reply and any capture notes.
+
+If AI Backup confirms that it saved the changes but could not refresh the list, reopen the vault and check the target ID before retrying.
 
 ### Apply on Linux
 

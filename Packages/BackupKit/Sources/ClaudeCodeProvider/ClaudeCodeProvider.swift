@@ -44,10 +44,13 @@ public struct ClaudeCodeProvider: ChatProvider {
                     let file = "\(project)/\(filename)"
                     do {
                         let stamp = try reader.fingerprint(file)
+                        let linked = try companions(reader, group: "\(project)/\(nativeID)")
                         chats.append(ChatCandidate(file: file, fingerprint: stamp, nativeID: nativeID,
-                                                   project: slug, title: nativeID))
+                                                   project: slug, title: nativeID, companions: linked))
+                    } catch is CancellationError {
+                        throw CancellationError()
                     } catch {
-                        warnings.append("A Claude Code transcript could not be opened safely.")
+                        warnings.append("A Claude Code transcript or linked file could not be scanned safely.")
                     }
                 }
                 if try reader.directoryFingerprint(project) != before {
@@ -75,7 +78,8 @@ public struct ClaudeCodeProvider: ChatProvider {
                     }
                     matched += 1
                     return ChatCandidate(file: chat.file, fingerprint: chat.fingerprint, nativeID: chat.nativeID,
-                                         project: link.cwd, title: link.title ?? chat.title, archived: link.isArchived ?? false)
+                                         project: link.cwd, title: link.title ?? chat.title, archived: link.isArchived ?? false,
+                                         companions: chat.companions)
                 }
                 if matched < index.records.count {
                     warnings.append("Some Claude Desktop entries have no matching local transcript.")
@@ -93,13 +97,10 @@ public struct ClaudeCodeProvider: ChatProvider {
         let reader = scope.projects
         let group = String(chat.file.dropLast(6))
         let before = try companions(reader, group: group)
+        guard before == chat.companions else { throw BackupError.changed }
         let raw = try reader.read(chat.file, expected: chat.fingerprint, limit: 32 * 1024 * 1024)
         let transcript = try Transcript(bytes: raw, session: chat.nativeID)
-        guard transcript.messages.contains(where: {
-            [.user, .assistant].contains($0.role) && $0.text.contains { !$0.isWhitespace }
-        }) else {
-            throw BackupError.noMessages
-        }
+        guard transcript.messages.contains(where: \.hasReadableTurn) else { throw BackupError.noMessages }
         var omissions = chat.omissions + transcript.omissions
         var source = [SourceEntry(name: "transcript.jsonl", bytes: raw)]
         var bytes = raw.count

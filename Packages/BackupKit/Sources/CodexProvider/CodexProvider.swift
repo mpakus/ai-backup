@@ -43,6 +43,7 @@ public struct CodexProvider: ChatProvider {
         var chats: [ChatCandidate] = []
         let allPaths = Set(files)
         var identical: Set<String> = []
+        var conflicting: Set<String> = []
         for path in files.sorted(by: >) {
             try Task.checkCancellation()
             if identical.contains(path) { continue }
@@ -64,11 +65,18 @@ public struct CodexProvider: ChatProvider {
                         companions[plain] = plainStamp
                     } else {
                         title += " · Compressed copy"
+                        conflicting.insert(path)
+                        conflicting.insert(plain)
                     }
                 }
-                chats.append(ChatCandidate(file: path, fingerprint: stamp, nativeID: nativeID,
-                                           project: preview.project, title: title,
-                                           archived: path.hasPrefix("archived_sessions/"), companions: companions))
+                let notes = conflicting.contains(path)
+                    ? ["The plain and compressed copies could not be verified as identical. Review both before relying on this history."]
+                    : []
+                var chat = ChatCandidate(file: path, fingerprint: stamp, nativeID: nativeID,
+                                         project: preview.project, title: title, archived: path.hasPrefix("archived_sessions/"),
+                                         omissions: notes, companions: companions)
+                if companions[plain] != nil { chat.equivalentID = plain }
+                chats.append(chat)
             } catch is CancellationError { throw CancellationError() }
             catch { warnings.append("Skipped \(path) — \(error.localizedDescription)") }
         }
@@ -79,13 +87,13 @@ public struct CodexProvider: ChatProvider {
         guard Self.threadID(chat.file) == chat.nativeID else { throw BackupError.unsafeFile }
         let rollout = try Rollout(path: chat.file, reader: scope.projects, expected: chat.fingerprint,
                                   nativeID: chat.nativeID, preview: false)
-        guard !rollout.messages.isEmpty else { throw BackupError.noMessages }
+        guard rollout.messages.contains(where: \.hasReadableTurn) else { throw BackupError.noMessages }
         for (path, stamp) in chat.companions {
             guard path + ".zst" == chat.file, try scope.projects.fingerprint(path) == stamp else { throw BackupError.changed }
         }
         return CapturedChat(providerID: id, nativeID: chat.nativeID, project: rollout.project, title: chat.title,
                             archived: chat.archived, messages: rollout.messages,
-                            source: [SourceEntry(name: chat.file, bytes: rollout.source)], omissions: rollout.omissions,
+                            source: [SourceEntry(name: chat.file, bytes: rollout.source)], omissions: chat.omissions + rollout.omissions,
                             parentNativeID: rollout.parentID, forkedFromID: rollout.forkID)
     }
 

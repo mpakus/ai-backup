@@ -133,7 +133,7 @@ public struct CursorProvider: ChatProvider {
         if composer.fullConversationHeadersOnly.count > 20_000 {
             omissions.append("The Cursor conversation exceeded the message limit.")
         }
-        guard !messages.isEmpty else { throw BackupError.noMessages }
+        guard messages.contains(where: \.hasReadableTurn) else { throw BackupError.noMessages }
         return CapturedChat(providerID: id, nativeID: chat.nativeID, project: chat.project, title: chat.title,
                             archived: chat.archived, messages: messages, source: [], omissions: chat.omissions + omissions)
     }

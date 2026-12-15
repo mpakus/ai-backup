@@ -139,6 +139,62 @@ private let current = """
         }
     }
 
+    @Test func rescanPreservesSelectedPlainFileWhenIdenticalCompressedCopyAppears() throws {
+        try withProfile { root in
+            try write(Data(legacy.utf8), root, active)
+            let scope = try SourceScope(projects: root)
+            let before = try provider.discover(provider.probe(scope), in: scope)
+            let job = BackupSchedule(providerID: provider.id, cadence: .daily, selected: before.chats)
+            try write(try compress(legacy), root, active + ".zst")
+            try write(try compress(current), root, archived)
+            let after = try provider.discover(provider.probe(scope), in: scope)
+            #expect(after.selection(preserving: [active]) == [active + ".zst"])
+            #expect(after.selection(preserving: []).isEmpty)
+            let captured = try job.capture(using: provider, in: scope)
+            #expect(captured.chats.map(\.nativeID) == [first])
+            #expect(!captured.isPartial)
+            try FileManager.default.removeItem(at: root.appending(path: active))
+            #expect(throws: BackupError.noMessages) { try job.capture(using: provider, in: scope) }
+        }
+    }
+
+    @Test func fixedScheduleDisclosesADivergentCodexCopyAfterOfflineRecovery() throws {
+        try withProfile { root in
+            try write(Data(legacy.utf8), root, active)
+            try write(try compress(legacy), root, active + ".zst")
+            let scope = try SourceScope(projects: root)
+            let found = try provider.discover(provider.probe(scope), in: scope)
+            let job = BackupSchedule(providerID: provider.id, cadence: .daily, selected: found.chats)
+            #expect(try !job.capture(using: provider, in: scope).isPartial)
+            let extra = "\n" + #"{"type":"event_msg","payload":{"type":"agent_message","message":"New answer"}}"#
+            try write(Data((legacy + extra).utf8), root, active)
+            let result = try job.capture(using: provider, in: scope)
+            #expect(result.chats.count == 1)
+            #expect(result.chats.first?.source.first?.name == active + ".zst")
+            #expect(result.isPartial)
+            let file = root.deletingLastPathComponent().appending(path: "changes.aivault")
+            let password = "synthetic test password"
+            _ = try BackupVault.create(result, at: file, password: password)
+            try FileManager.default.removeItem(at: root)
+            let key = try BackupVault.unlock(file, password: password)
+            let opened = try BackupVault.read(file, id: result.id, key: key)
+            #expect(opened.captureNotes.contains { $0.contains("compressed") && $0.contains("plain") })
+        }
+    }
+
+    @Test func rejectsWhitespaceOnlyCodexHistory() throws {
+        try withProfile { root in
+            let body = """
+            {"type":"session_meta","payload":{"id":"\(first)"}}
+            {"type":"event_msg","payload":{"type":"user_message","message":"   "}}
+            """
+            try write(Data(body.utf8), root, active)
+            let scope = try SourceScope(projects: root)
+            let chat = try #require(provider.discover(provider.probe(scope), in: scope).chats.first)
+            #expect(throws: BackupError.noMessages) { try provider.capture(chat, in: scope) }
+        }
+    }
+
     @Test func preservesDivergentCopiesAndDeduplicatesIdenticalRepresentations() throws {
         try withProfile { root in
             try write(Data(legacy.utf8), root, active)

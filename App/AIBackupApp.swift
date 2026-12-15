@@ -1,9 +1,11 @@
 import AppKit
+import BackupCore
 import SwiftUI
 
 @main
 enum Application {
     @MainActor static func main() {
+        SnapshotReader.cleanAbandonedSQLiteCopies()
         if CommandLine.arguments.contains("--run-schedules") {
             do { try ScheduleStore.perform(.check) }
             catch { exit(EXIT_FAILURE) }

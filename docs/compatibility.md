@@ -13,6 +13,25 @@ December 14, 2026 · [Implementation checklist](rubypowers/plans/2026-12-09-ai-b
 
 A compatibility claim for an original desktop app requires a clean-profile round trip on recorded source and destination builds. The test must verify the restored chat, a new turn after relaunch and the survival of an unrelated chat. Record account and project path requirements with each passing route.
 
+### Release verification for 0.5.2
+
+December 14, 2026 · Apple Silicon · Build 10 · [Download the optimized ZIP](../dist/AI-Backup-0.5.2-macOS-arm64.zip)
+
+SHA-256 `05df1205f6365a7d4489df68ce139c4cf36eb33bb7a61cf64f79efb757ea9ca7`
+
+| Check | Observed result |
+| --- | --- |
+| Mac release suite | 90 tests in 13 suites passed. New cases cover Claude companion changes, Codex selection and conflict warnings, blank Codex and Cursor messages, delta-only destinations and abandoned SQLite staging. |
+| Linux reader | Seven release tests passed on ARM64 and seven on emulated x86-64 in separate Ubuntu 24.04 containers using Swift 6.2.4. Tests included applying a frozen Mac delta, retrying it without changing the vault and verifying recovered Markdown. |
+| Signed GUI with synthetic Codex data | Choosing a folder containing only a delta set the destination. **Backup** stayed disabled until the source was connected, enabled for eight chats, disabled after **Clear** and enabled again after selection. Review showed eight included, zero skipped and one attachment warning. |
+| Offline recovery | After forgetting and moving the source, opening the delta showed the receiving-vault instructions. The standalone archive rejected a wrong password. A retry recovered all eight chats, highlighted the displayed conversation and retained the attachment warning. The exported Markdown contained the title and final reply. All eight rollout hashes and the title index hash were unchanged. |
+| Signed sandbox smoke test | Two workers caught up once, cleaned up abandoned staging and preserved the job and key after a failed removal. A retry removed both. The test also exercised missing-vault recovery, a fresh migration password, direct delta selection, verified apply and offline recovery. |
+| Packaging | The unzipped app matched the optimized app. Both passed strict ad hoc signature checks. The executable is arm64. |
+
+The GUI test used a disposable copy of the 0.5.2 build with a separate bundle identifier. After the final scheduling and cleanup fixes, another isolated copy from the verified ZIP opened the same archive without a source. The first chat’s final reply, an archived chat and the attachment warning matched. **File → About AI Backup** showed 0.5.2 and the Austin link. Screenshots use the app’s SwiftUI views, generated chats and a synthetic schedule. No live background service was registered. This Mac had Command Line Tools only, so XCUITest did not run. This preview is ad hoc signed and has no Apple notarization. Windows recovery and native desktop write-back remain unverified.
+
+**Temporary SQLite copies.** Cursor and Antigravity use private staging directories. On startup, the app and schedule runner check the current app’s temporary folder for marked copies. They take a nonblocking lock before removing known database files and sidecars. The tests simulated an interrupted session by leaving files behind. Active copies, linked directories and unmarked directories, including leftovers from older releases, are excluded. Cleanup is best effort and depends on the app or runner starting again.
+
 ### Release verification for 0.5.1
 
 December 14, 2026 · Apple Silicon · Build 9

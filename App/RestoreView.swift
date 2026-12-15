@@ -59,7 +59,9 @@ struct RestoreView: View {
             }
         }
         .disabled(model.isBusy)
-        .onChange(of: model.openedBackup?.id) { chosen = nil }
+        .onChange(of: model.openedBackup?.id, initial: true) {
+            chosen = model.openedBackup?.chats.first?.id
+        }
         .sheet(isPresented: Binding(get: { model.migrationEstimate != nil },
                                     set: { if !$0 { model.migrationEstimate = nil } })) {
             if let backup = model.openedBackup, let estimate = model.migrationEstimate {

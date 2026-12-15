@@ -116,6 +116,30 @@ private let messages = """
         }
     }
 
+    @Test func detectsChangedCompanionsAfterSelectionWithOrWithoutDesktopTitles() throws {
+        try withFixture { projects, desktop in
+            let provider = ClaudeCodeProvider()
+            let group = projects.appending(path: project + "/" + session)
+            for metadata in [desktop, nil] {
+                let scope = try SourceScope(projects: projects, desktop: metadata)
+                let chat = try #require(provider.discover(provider.probe(scope), in: scope).chats.first)
+                let tool = group.appending(path: "tool-results/tool1.txt")
+                try write("replacement output", to: tool)
+                let captured = try Selection.capture([chat], using: provider, in: scope)
+                #expect(captured.chats.isEmpty)
+                #expect(captured.skipped.count == 1)
+                let rescanned = try #require(provider.discover(provider.probe(scope), in: scope).chats.first)
+                #expect(try provider.capture(rescanned, in: scope).source.contains { $0.bytes == Data("replacement output".utf8) })
+                let child = group.appending(path: "subagents/agent-fixture.jsonl")
+                try FileManager.default.removeItem(at: child)
+                #expect(throws: BackupError.changed) { try provider.capture(rescanned, in: scope) }
+                let withoutChild = try #require(provider.discover(provider.probe(scope), in: scope).chats.first)
+                try write(messages, to: child)
+                #expect(throws: BackupError.changed) { try provider.capture(withoutChild, in: scope) }
+            }
+        }
+    }
+
     @Test func preservesReadableLinesAndDisclosesOmissions() throws {
         try withFixture { projects, desktop in
             try (messages + "{truncated\n").write(to: projects.appending(path: transcript), atomically: true, encoding: .utf8)

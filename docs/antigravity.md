@@ -1,15 +1,15 @@
 # Antigravity App backup and restore
 
-AI Backup 0.2.0 reads local conversations from the Google Antigravity **App** on macOS. This covers readable recovery and Markdown export. The app does not install a conversation into Antigravity or change its sidebar.
+Since version 0.2.0, AI Backup can read local conversations from the Google Antigravity **App** on macOS. This covers readable recovery and Markdown export. The app does not install a conversation into Antigravity or change its sidebar.
 
 ## Recover a conversation
 
 1. Quit Antigravity. Open **Back Up → Antigravity → Choose Antigravity Source…** and confirm `~/.gemini/antigravity`. Select the profile containing `conversations` or `brain`. The picker can open hidden folders with **⇧⌘G**.
-2. Choose a destination such as an empty folder on another drive. Check the chats to keep and click **Backup**. The first user message supplies the title. The short identifier distinguishes chats that start with the same prompt.
+2. Choose a destination such as an empty folder on another drive. If you select a backup-only folder as the source, AI Backup treats it as a destination and still needs the Antigravity profile. Check the chats to keep and click **Backup**. The first user message supplies the title. The short identifier distinguishes chats that start with the same prompt.
 3. Review any warnings. Set a password and save the verified file. Keep the password separately.
 4. In **Restore**, open the saved file and unlock it. Check the last assistant reply. Use **Save Transcript…** for a plaintext Markdown copy.
 
-![Backup of six synthetic Antigravity conversations](images/ai-backup-backup.png)
+![Backup of six synthetic Antigravity conversations](images/ai-backup-antigravity-backup.png)
 
 ## How the reader chooses a source
 
@@ -32,7 +32,7 @@ When the database and chosen transcript disagree, the database supplies the read
 - The App layout has no verified archive-state field for this reader. The archived-only filter is hidden. Project labels show the agent and short conversation ID.
 - CLI and IDE profile roots, legacy `.pb` files, cloud-only histories and native resume are unsupported. Google's [CLI conversation guide](https://antigravity.google/docs/cli/conversations/) describes a separate product surface.
 
-![Offline Restore showing the last assistant message from a synthetic Antigravity chat](images/ai-backup-restore.png)
+![Offline Restore showing the last assistant message from a synthetic Antigravity chat](images/ai-backup-antigravity-restore.png)
 
 ## Verification on December 14, 2026
 

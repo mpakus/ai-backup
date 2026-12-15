@@ -24,7 +24,41 @@ package struct SQLiteFiles: Equatable {
     }
 }
 
+extension SnapshotReader {
+    public static func cleanAbandonedSQLiteCopies() {
+        SQLiteHistory.cleanup(in: FileManager.default.temporaryDirectory.resolvingSymlinksInPath())
+    }
+}
+
 package final class SQLiteHistory {
+    private static let marker = ".aib-stage"
+    private static let prefix = "aib-sqlite-"
+    private let lock: Int32
+
+    // The app and schedule runner can stage separate databases at the same time.
+    package static func cleanup(in root: URL) {
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: root.path) else { return }
+        for name in names where name.hasPrefix(prefix) && UUID(uuidString: String(name.dropFirst(prefix.count))) != nil {
+            let path = root.appending(path: name).path
+            let dir = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+            guard dir >= 0 else { continue }
+            defer { close(dir) }
+            var info = stat()
+            guard fstat(dir, &info) == 0, info.st_uid == getuid(), info.st_mode & 0o077 == 0 else { continue }
+            let lock = openat(dir, marker, O_RDONLY | O_NOFOLLOW | O_EXLOCK | O_NONBLOCK | O_CLOEXEC)
+            guard lock >= 0 else { continue }
+            defer { close(lock) }
+            guard fstat(lock, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_uid == getuid() else { continue }
+            var removed = true
+            for database in ["history.sqlite", "snapshot.sqlite"] {
+                for suffix in ["", "-wal", "-shm", "-journal"] {
+                    if unlinkat(dir, database + suffix, 0) != 0 && errno != ENOENT { removed = false }
+                }
+            }
+            if removed && unlinkat(dir, marker, 0) == 0 { rmdir(path) }
+        }
+    }
+
     private let folder: URL
     package let database: OpaquePointer
 
@@ -34,17 +68,21 @@ package final class SQLiteHistory {
         // Revisit the acquisition method for databases larger than this limit.
         let limit = 1024 * 1024 * 1024
         let folder = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
-            .appending(path: "aib-sqlite-\(UUID())")
+            .appending(path: Self.prefix + UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false,
                                                 attributes: [.posixPermissions: 0o700])
         var keep = false
         var handle: OpaquePointer?
+        let lock = open(folder.appending(path: Self.marker).path, O_WRONLY | O_CREAT | O_EXCL | O_EXLOCK | O_CLOEXEC, 0o600)
         defer {
             if !keep {
                 sqlite3_close(handle)
                 try? FileManager.default.removeItem(at: folder)
+                if lock >= 0 { close(lock) }
             }
         }
+        guard lock >= 0 else { throw BackupError.unsafeFile }
+        self.lock = lock
         let copy = folder.appending(path: "history.sqlite")
         try reader.copy(path, to: copy, expected: expected.database, limit: limit)
         if let wal = expected.companions[path + "-wal"] {
@@ -67,6 +105,7 @@ package final class SQLiteHistory {
     deinit {
         sqlite3_close(database)
         try? FileManager.default.removeItem(at: folder)
+        close(lock)
     }
 
     // Produce one consistent database containing committed WAL pages, without the live sidecars.

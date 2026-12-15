@@ -119,8 +119,9 @@ enum ScheduleStore {
         try JSONEncoder().encode(jobs).write(to: file, options: .atomic)
     }
 
-    static func create(_ job: ScheduledJob, version: VaultVersion, key: Data) throws {
+    static func create(_ job: ScheduledJob, version: VaultVersion, vault: URL, password: String) throws {
         do {
+            let key = try BackupVault.unlock(vault, password: password)
             try locked { jobs, file in
                 var active = job
                 active.schedule.succeeded(version)
@@ -158,9 +159,15 @@ enum ScheduleStore {
                     try save(jobs, to: file)
                 }
             case let .remove(id):
-                try VaultCredential.remove(id)
-                jobs.removeAll { $0.id == id }
-                try save(jobs, to: file)
+                let remaining = jobs.filter { $0.id != id }
+                // A failed write must leave the active schedule with a usable key.
+                try save(remaining, to: file)
+                do { try VaultCredential.remove(id) }
+                catch {
+                    try save(jobs, to: file)
+                    throw error
+                }
+                jobs = remaining
             }
             return jobs
         }

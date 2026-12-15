@@ -33,7 +33,7 @@ public struct BackupSchedule: Identifiable, Codable, Sendable {
         id = UUID()
         self.providerID = providerID
         self.cadence = cadence
-        scope = selected.map { .selected(Set($0.map(Self.identity))) } ?? .all
+        scope = selected.map { .selected(Set($0.map { Self.identity($0.id, $0.nativeID) })) } ?? .all
         nextRun = now
     }
 
@@ -56,7 +56,11 @@ public struct BackupSchedule: Identifiable, Codable, Sendable {
         var warnings = found.warnings
         var chats = found.chats
         if case .selected(var remaining) = self.scope {
-            chats = chats.filter { remaining.remove(Self.identity($0)) != nil }
+            chats = chats.filter { chat in
+                let selected = remaining.remove(Self.identity(chat.id, chat.nativeID)) != nil
+                guard let alternate = chat.equivalentID else { return selected }
+                return remaining.remove(Self.identity(alternate, chat.nativeID)) != nil || selected
+            }
             if !remaining.isEmpty { warnings.append("\(remaining.count) scheduled chat(s) missing or moved.") }
         }
         guard !chats.isEmpty else { throw BackupError.noMessages }
@@ -65,7 +69,7 @@ public struct BackupSchedule: Identifiable, Codable, Sendable {
         return result
     }
 
-    private static func identity(_ chat: ChatCandidate) -> Data {
-        Data(SHA256.hash(data: Data((chat.id + "\0" + chat.nativeID).utf8)))
+    private static func identity(_ id: String, _ nativeID: String) -> Data {
+        Data(SHA256.hash(data: Data((id + "\0" + nativeID).utf8)))
     }
 }

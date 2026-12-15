@@ -6,7 +6,7 @@
 
 **Stack** · Swift, Swift Package Manager, SQLite and the existing vault v1 format. Keep Apple Archive, SwiftUI, sandbox bookmarks, Keychain and scheduling in the Mac app.
 
-**Status** · December 14, 2026. The 0.5.0 preview supports migration and one-way delta transfer from macOS to macOS and Linux. Windows validation and milestones 4–5 remain open. [User guide](../../migration.md) · [Delta evidence](../../compatibility.md#delta-transfers-in-050) · [Main checklist](2026-12-09-ai-backup.md)
+**Status** · December 14, 2026. The 0.5.2 preview supports migration and one-way delta transfer from macOS to macOS and Linux. Windows validation and milestones 4–5 remain open. [User guide](../../migration.md) · [Delta evidence](../../compatibility.md#delta-transfers-in-050) · [Main checklist](2026-12-09-ai-backup.md)
 
 [Migration copy](#1-freeze-the-format-and-make-a-safe-migration-copy) · [Portable reader](#2-read-the-same-vault-on-windows-and-linux) · [Delta transfer](#3-transfer-one-delta-from-a-known-base) · [Faster capture](#4-reduce-source-reads-on-scheduled-backups) · [Native resume](#5-extend-migration-directions-and-prove-resume)
 
@@ -151,3 +151,4 @@ rtk proxy codesign --verify --strict "dist/AI Backup.app"
 - [x] Publish an example migration, recovery instructions for a lost base and a measured comparison of full transfer, unchanged transfer and one-chat edits. Report metadata overhead separately. A small change can still make a delta larger than a full copy.
 - [x] Update `README.md`, `docs/schedules.md`, `docs/compatibility.md` and the main checklist only for proven capabilities. Package tested binaries, verify extracted artifacts and leave old downloads available.
 - [x] Verify the optimized Mac 0.5.0 preview and its extracted ZIP, run the 84 Mac tests, seven Linux tests per architecture and the signed smoke test. Distribute the Linux reader as source.
+- [x] In 0.5.2, verify that selecting a delta directly explains how to open the receiving vault and that a delta-only folder is a valid destination. Recheck migration and transfer in the [signed sandbox](../../compatibility.md#release-verification-for-052).

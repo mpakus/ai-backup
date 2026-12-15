@@ -3,11 +3,42 @@ import Foundation
 import Testing
 
 @Suite struct ProviderContractTests {
+    @Test func abandonedSQLiteCleanupSkipsLiveUnmarkedAndLinkedDirectories() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appending(path: UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: root) }
+        func stage(_ name: String = "aib-sqlite-\(UUID())") throws -> URL {
+            let folder = root.appending(path: name)
+            try fm.createDirectory(at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+            try Data("fixture".utf8).write(to: folder.appending(path: "history.sqlite"))
+            return folder
+        }
+        let active = try stage()
+        let unmarked = try stage()
+        let outside = try stage("unrelated")
+        try Data().write(to: outside.appending(path: ".aib-stage"))
+        try fm.createSymbolicLink(at: root.appending(path: "aib-sqlite-\(UUID())"), withDestinationURL: outside)
+        try Data().write(to: active.appending(path: "history.sqlite-wal"))
+        try Data().write(to: active.appending(path: "snapshot.sqlite"))
+        let fd = open(active.appending(path: ".aib-stage").path, O_CREAT | O_EXCL | O_WRONLY | O_EXLOCK, 0o600)
+        try #require(fd >= 0)
+        SQLiteHistory.cleanup(in: root)
+        #expect(fm.fileExists(atPath: active.appending(path: "history.sqlite").path))
+        close(fd) // The previous process exited without removing its files.
+        SQLiteHistory.cleanup(in: root)
+        #expect(!fm.fileExists(atPath: active.path))
+        #expect(fm.fileExists(atPath: unmarked.appending(path: "history.sqlite").path))
+        #expect(fm.fileExists(atPath: outside.appending(path: "history.sqlite").path))
+    }
+
     @Test func recognizesEmptyAndBackupOnlyDestinationsWithoutMistakingAProfileForOne() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: root) }
         let reader = try SnapshotReader(root: root)
+        #expect(try reader.isEmptyOrBackupOnly())
+        try Data().write(to: root.appending(path: "changes.aidelta"))
         #expect(try reader.isEmptyOrBackupOnly())
         try Data().write(to: root.appending(path: ".DS_Store"))
         try Data().write(to: root.appending(path: "last.aibackup"))

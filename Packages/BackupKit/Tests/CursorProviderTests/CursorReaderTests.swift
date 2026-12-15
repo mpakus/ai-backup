@@ -101,6 +101,22 @@ import Testing
         }
     }
 
+    @Test func rejectsWhitespaceOnlyCursorHistory() throws {
+        try withLegacyHistoryFixture { fixture in
+            do {
+                let db = try FixtureDatabase(fixture.database, access: .create)
+                try db.execute("""
+                    UPDATE cursorDiskKV SET value = json_set(value, '$.text', '   ')
+                    WHERE key LIKE 'bubbleId:fixture-chat:%';
+                    """)
+            }
+            let provider = CursorProvider()
+            let scope = try SourceScope(projects: fixture.profile)
+            let candidate = try #require(provider.discover(provider.probe(scope), in: scope).chats.only)
+            #expect(throws: BackupError.noMessages) { try provider.capture(candidate, in: scope) }
+        }
+    }
+
     @Test func readsTheUserFolderWhenWorkspaceStorageCannotBeOpened() throws {
         try withLegacyHistoryFixture { fixture in
             let user = fixture.profile.appending(path: "User")

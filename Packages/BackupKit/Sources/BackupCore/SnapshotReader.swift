@@ -60,7 +60,10 @@ public struct SnapshotReader: Sendable {
     }
 
     public func isEmptyOrBackupOnly() throws -> Bool {
-        try children().allSatisfy { $0 == ".DS_Store" || $0.hasSuffix(".aibackup") || $0.hasSuffix(".aivault") }
+        try children().allSatisfy { name in
+            let lower = name.lowercased()
+            return name == ".DS_Store" || lower.hasSuffix(".aibackup") || lower.hasSuffix(".aivault") || lower.hasSuffix(".aidelta")
+        }
     }
 
     public func directoryFingerprint(_ path: String = "") throws -> FileFingerprint {

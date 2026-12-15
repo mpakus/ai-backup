@@ -26,7 +26,10 @@ enum ScheduleSmoke {
         let base = URL.applicationSupportDirectory
         guard let bundle = Bundle.main.bundleIdentifier, bundle.hasPrefix("org.aibackup.qa.smoke"),
               base.path.contains("/Containers/\(bundle)/") else { throw Failure.check("isolated sandbox required") }
+        let token = String(bundle.suffix(36))
+        let stage = FileManager.default.temporaryDirectory.appending(path: "aib-sqlite-" + token)
         if CommandLine.arguments.contains("--run-schedules") {
+            SnapshotReader.cleanAbandonedSQLiteCopies()
             try ScheduleStore.perform(.check)
             return
         }
@@ -64,6 +67,9 @@ enum ScheduleSmoke {
             schedule["nextRun"] = 1
             state[0]["schedule"] = schedule
             try JSONSerialization.data(withJSONObject: state).write(to: jobs, options: .atomic)
+            try fm.createDirectory(at: stage, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+            try Data().write(to: stage.appending(path: ".aib-stage"))
+            try Data().write(to: stage.appending(path: "history.sqlite"))
             print("PASS schedule setup, bookmarks, verified first version and Keychain round trip")
             return
         }
@@ -72,6 +78,8 @@ enum ScheduleSmoke {
             throw Failure.check("missing job")
         }
         defer { _ = try? ScheduleStore.perform(.remove(job.id)) }
+        try check(!fm.fileExists(atPath: stage.path), "abandoned staging folder")
+        print("PASS abandoned SQLite staging removed on runner startup")
         try check(job.schedule.failure == nil, job.schedule.failure ?? "worker")
         let key = try BackupVault.unlock(file, password: password)
         let versions = try BackupVault.history(in: file, key: key).versions
@@ -83,18 +91,32 @@ enum ScheduleSmoke {
         try check(try !ScheduleStore.perform(.pause(job.id, false))[0].schedule.paused, "resume")
         let moved = root.appending(path: "moved.aivault")
         try fm.moveItem(at: file, to: moved)
+        do {
+            try ScheduleStore.create(job, version: versions[0], vault: file, password: password)
+            throw Failure.check("unexpected schedule creation")
+        } catch let error as LocalizedError {
+            try check(error.errorDescription?.contains("Backup saved and verified") == true, "post-save setup failure")
+        }
         let failed = try ScheduleStore.perform(.run(job.id))[0].schedule
         try check(failed.failure != nil && failed.lastVerified == versions[0] && !fm.fileExists(atPath: file.path), "missing vault")
         try fm.moveItem(at: moved, to: file)
         let retry = try ScheduleStore.perform(.run(job.id))[0].schedule
         try check(retry.failure == nil && retry.lastVerified?.reusedChunks == versions[0].reusedChunks, "retry")
-        try check(try ScheduleStore.perform(.remove(job.id)).isEmpty, "removal")
         let item = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: bundle + ".vault",
                     kSecAttrAccount as String: job.id.uuidString] as [String: Any]
+        let storage = jobs.deletingLastPathComponent().path
+        try fm.setAttributes([.posixPermissions: 0o500], ofItemAtPath: storage)
+        let failedRemoval = try? ScheduleStore.perform(.remove(job.id))
+        try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: storage)
+        try check(failedRemoval == nil, "expected read-only schedule store")
+        try check(SecItemCopyMatching(item as CFDictionary, nil) == errSecSuccess, "failed removal lost vault key")
+        try check(try ScheduleStore.perform(.check).first?.id == job.id, "failed removal lost job")
+        try check(try ScheduleStore.perform(.remove(job.id)).isEmpty, "removal")
         try check(SecItemCopyMatching(item as CFDictionary, nil) == errSecItemNotFound, "credential cleanup")
+        print("PASS failed removal retained the job and key, successful retry removed both")
         print("PASS one catch-up, no new payloads, pause, resume, missing vault, retry and removal")
         try fm.removeItem(at: profile)
-        model.backupToUnlock = file
+        model.selectBackup(file)
         model.unlock(password: "intentionally incorrect password")
         do { try await wait(model) } catch { }
         try check(model.error != nil && model.versions.isEmpty, "wrong password")
@@ -117,7 +139,7 @@ enum ScheduleSmoke {
         try check(model.savedMigration == exported, "migration destination")
         try fm.removeItem(at: file)
         let receiver = BackupModel()
-        receiver.backupToUnlock = exported
+        receiver.selectBackup(exported)
         receiver.unlock(password: newPassword)
         try await wait(receiver)
         try check(receiver.versions.map(\.id) == [versions[1].id], "unselected versions in migration")
@@ -132,7 +154,7 @@ enum ScheduleSmoke {
                                 source: [], omissions: ["Missing image"])
         let snapshot = BackupSnapshot(chats: [chat])
         _ = try BackupVault.append(snapshot, to: exported, password: newPassword)
-        model.backupToUnlock = exported
+        model.selectBackup(exported)
         model.unlock(password: newPassword)
         try await wait(model)
         model.prepareChanges(base: versions[1].id, target: snapshot.id)
@@ -142,7 +164,14 @@ enum ScheduleSmoke {
         try await wait(model)
         guard let changes = model.savedChanges else { throw Failure.check("delta path") }
         try fm.removeItem(at: exported)
-        receiver.backupToUnlock = replica
+        receiver.changeSource(to: .codex)
+        receiver.scan(replacingWith: transfer)
+        try await wait(receiver)
+        try check(receiver.destinationFolder == transfer && !receiver.canBackUp, "delta-only destination")
+        receiver.selectBackup(changes)
+        try check(receiver.backupToUnlock == nil && receiver.error?.contains("Apply Changes") == true, "standalone delta")
+        print("PASS delta-only destination and direct-open guidance")
+        receiver.selectBackup(replica)
         receiver.unlock(password: newPassword)
         try await wait(receiver)
         receiver.reviewChanges(changes)

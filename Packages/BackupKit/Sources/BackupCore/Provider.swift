@@ -26,8 +26,11 @@ public struct Discovery: Sendable {
     }
 
     public func selection(preserving previous: Set<String>?) -> Set<String> {
-        let available = Set(chats.map(\.id))
-        return previous?.intersection(available) ?? available
+        guard let previous else { return Set(chats.map(\.id)) }
+        return Set(chats.compactMap { chat in
+            if previous.contains(chat.id) || chat.equivalentID.map(previous.contains) == true { return chat.id }
+            return nil
+        })
     }
 }
 

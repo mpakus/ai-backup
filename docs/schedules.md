@@ -11,6 +11,10 @@ AI Backup supports Claude Code, Codex, Cursor legacy SQLite and Antigravity App.
 5. Review the first capture and any omissions. Confirm a password of 20–256 UTF-8 bytes. Save it separately. The first save creates or appends to `AI Backup.aivault` and verifies the result. Scheduling starts after the folder grants, vault key and job are saved.
 6. In **Schedules**, click **Run Now** with the data unchanged. Check the verified time and reused data. Test **Restore → Open Backup…** before depending on this copy.
 
+![Daily Codex backup with seven selected chats, four new chunks and ten reused chunks](images/ai-backup-schedules.png)
+
+**Fixed Codex selections** keep a selected plain rollout when an identical Zstandard copy appears alongside it. AI Backup compares the decoded contents. If the two copies diverge, the job keeps only the chosen files and reports the conflict in the backup. If the original plain file disappears, a job tied to that path reports it missing. Review and recreate the selection to switch to the compressed file.
+
 **Backup → Incremental backup** adds a single version to the same vault without creating a schedule or saving its key. Leave the box unchecked to save a separate Apple Encrypted Archive. Existing archives remain usable and are never rewritten into the vault.
 
 ## When backups run
@@ -30,6 +34,8 @@ AI Backup supports Claude Code, Codex, Cursor legacy SQLite and Antigravity App.
 | Vault unavailable or verification failed | Reconnect the drive and check the original vault. A schedule never creates a replacement. A different vault with the same password has a different key. |
 | Folder access or Keychain failed | Unlock the login Keychain and reconnect the drive. Recreate the schedule if a grant is stale or the app signature changed. A first backup that succeeded before a Keychain failure can still be opened with its password. |
 | Not enough space | Free space or use a new destination. The app keeps all versions and never expires old ones automatically. |
+
+If **Remove…** cannot save the updated schedule list, the existing job and its Keychain access remain in place. Check free space and folder permissions, refresh the list and retry. If the first backup succeeded but schedule setup failed, open that version in **Restore** before creating a new schedule.
 
 A failed run preserves the last verified result and schedules a retry in 15 minutes. A readable partial capture is a separate verified version with warnings and follows the normal cadence. A later successful run clears the failure. No chat contents are included in scheduler error messages.
 

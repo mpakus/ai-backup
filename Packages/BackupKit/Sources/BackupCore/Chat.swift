@@ -22,11 +22,17 @@ public struct ChatMessage: Codable, Hashable, Sendable {
     public let role: Role
     public let text: String
     public init(role: Role, text: String) { self.role = role; self.text = text }
+
+    package var hasReadableTurn: Bool {
+        (role == .user || role == .assistant) && text.contains { !$0.isWhitespace }
+    }
 }
 
 #if os(macOS)
 public struct ChatCandidate: Identifiable, Sendable {
     public let id: String
+    // Only a provider that verified both representations may supply this alternate selection.
+    package var equivalentID: String?
     public let file: String
     public let fingerprint: FileFingerprint
     public let companions: [String: FileFingerprint]

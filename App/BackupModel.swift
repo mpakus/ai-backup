@@ -294,8 +294,7 @@ final class BackupModel {
                 }
                 let version = try BackupVault.append(snapshot, to: destination, password: password)
                 if let job {
-                    let key = try BackupVault.unlock(destination, password: password)
-                    try ScheduleStore.create(job, version: version, key: key)
+                    try ScheduleStore.create(job, version: version, vault: destination, password: password)
                 }
                 return version
             }
@@ -307,6 +306,14 @@ final class BackupModel {
 
     func chooseBackup() {
         guard !isBusy, let url = SourceAccess.choose(folder: false, message: "Choose an encrypted .aibackup or .aivault file.") else { return }
+        selectBackup(url)
+    }
+
+    func selectBackup(_ url: URL) {
+        guard url.pathExtension.lowercased() != "aidelta" else {
+            error = "Open and unlock the receiving .aivault first, then choose Apply Changes… and select the .aidelta file."
+            return
+        }
         error = nil
         backupToUnlock = url
     }
@@ -400,13 +407,18 @@ final class BackupModel {
                     throw WrongVaultFolder()
                 }
                 let result = try VaultDelta.apply(file, to: vault, key: key, expected: change)
-                return (result.target.id, try BackupVault.history(in: vault, key: key))
+                // The transaction has committed even if the refresh is cancelled.
+                return (result.target.id, try? BackupVault.history(in: vault, key: key))
             }
         } complete: {
             self.clearChanges()
             self.appliedChanges = $0.0
-            self.versions = $0.1.versions
-            self.damagedVersions = $0.1.damaged
+            guard let history = $0.1 else {
+                self.error = "Changes saved and verified. Reopen the vault to refresh the version list."
+                return
+            }
+            self.versions = history.versions
+            self.damagedVersions = history.damaged
         }
     }
 
