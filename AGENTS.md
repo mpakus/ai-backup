@@ -30,10 +30,12 @@ AI Backup is a sandboxed SwiftUI macOS app. It captures selected local conversat
 ```sh
 rtk proxy sh Scripts/test.sh --configuration release
 rtk proxy sh Scripts/build-app.sh release
+rtk proxy sh Scripts/verify-release.sh
 rtk proxy sh Scripts/schedule-smoke.sh
-rtk proxy codesign --verify --strict "dist/AI Backup.app"
 ```
 
 Run the schedule smoke test after the release build. It uses a dedicated sandbox, creates and removes a synthetic Keychain item, checks removal with a read-only job store and exercises offline recovery, migration and delta transfer. Use full Xcode for `AIBackupUITests`. With Command Line Tools, run the package suite and exercise the signed app in a disposable profile. Check that **Backup** is disabled with only a destination, enabled with selected chats and disabled after **Clear**. Verify folder grants, partial results, wrong-password retry, offline restore, Markdown export and source hashes. Report which checks actually ran.
 
-For a release, update both version fields in `App/Info.plist`, run the optimized build, unpack the versioned ZIP in a temporary folder, verify its signature and compare its app to the build. Update the README download link, [checklist](docs/rubypowers/plans/2026-12-09-ai-backup.md) and [evidence](docs/compatibility.md) for the affected provider. Record the ZIP SHA-256 and distinguish GUI checks, package tests and platform results. Preserve older downloads. The local build uses ad hoc signing.
+**Keep only the latest release in `dist/`**. Keep the local `AI Backup.app` and exactly one current `AI-Backup-<version>-macOS-<architecture>.zip`. The release script removes previous ZIPs after publishing the new archive. Commit those deletions with the new ZIP. Link historical downloads to the commit that contained them. Leave unrelated files alone.
+
+For a release, update both version fields in `App/Info.plist` and run the optimized build. Run `Scripts/verify-release.sh` to check the ZIP count and name, verify the signatures and compare the extracted app with the build. Update the README download link, [checklist](docs/rubypowers/plans/2026-12-09-ai-backup.md) and [evidence](docs/compatibility.md) for the affected provider. Record the ZIP SHA-256 and distinguish GUI checks, package tests and platform results. The local build uses ad hoc signing.

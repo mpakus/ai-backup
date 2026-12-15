@@ -39,6 +39,10 @@ if [ "$configuration" = release ]; then
     staging=$(rtk proxy mktemp -d dist/.packaging.XXXXXX)
     trap 'rtk proxy rm -rf "$staging"' EXIT
     rtk proxy ditto -c -k --keepParent "$bundle" "$staging/AI-Backup.zip"
+    rtk proxy unzip -tq "$staging/AI-Backup.zip" >/dev/null
     rtk proxy mv -f "$staging/AI-Backup.zip" "$archive"
+    for previous in dist/AI-Backup-*-macOS-*.zip; do
+        [ "$previous" = "$archive" ] || rtk proxy rm -f "$previous"
+    done
     printf '%s\n' "$archive"
 fi

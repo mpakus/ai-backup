@@ -38,7 +38,7 @@ December 14, 2026 · Apple Silicon · Build 9
 
 This patch updates the version and packaging. All 84 release tests across 13 suites passed. The signed sandbox smoke test covered scheduling, password retry, offline restore, migration and delta transfers. The extracted app matched the optimized build. Both passed strict ad hoc signature checks. Full XCUITest and notarization were not performed.
 
-The [macOS ZIP](../dist/AI-Backup-0.5.1-macOS-arm64.zip) has SHA-256 `7e9681fed1f3c4c40863248fe092267c1241cf8fe66044318a8d52c1859755d0`.
+The [0.5.1 macOS ZIP](https://github.com/mpakus/ai-backup/raw/55b8c3ab6d8a43141501b4b70969d00a80985a31/dist/AI-Backup-0.5.1-macOS-arm64.zip) has SHA-256 `7e9681fed1f3c4c40863248fe092267c1241cf8fe66044318a8d52c1859755d0`.
 
 ### Delta transfers in 0.5.0
 

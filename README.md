@@ -90,13 +90,14 @@ Open `AIBackup.xcodeproj` and run the `AIBackup` scheme, or run these commands f
 ```sh
 rtk proxy sh Scripts/test.sh --configuration release
 rtk proxy sh Scripts/build-app.sh release
+rtk proxy sh Scripts/verify-release.sh
 rtk proxy sh Scripts/schedule-smoke.sh
 rtk proxy open "dist/AI Backup.app"
 ```
 
 The optional schedule smoke test runs after the build in a disposable signed sandbox. It creates and removes a synthetic Keychain item and runs two workers without registering a background service.
 
-The release script builds the optimized app and a versioned ZIP in `dist/`. Swift Package Manager fetches [Zstandard 1.6.0](https://github.com/meta/zstd/releases/tag/v1.6.0) for Codex. The app includes the decoder and its [license](App/Resources/Zstandard-LICENSE.txt). Running the XCUITest target requires full Xcode.
+The release script keeps the optimized app and the latest release ZIP in `dist/`. Older ZIPs remain in Git history. Swift Package Manager fetches [Zstandard 1.6.0](https://github.com/meta/zstd/releases/tag/v1.6.0) for Codex. The app includes the decoder and its [license](App/Resources/Zstandard-LICENSE.txt). Running the XCUITest target requires full Xcode.
 
 ## Project documentation
 
