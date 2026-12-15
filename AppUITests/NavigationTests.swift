@@ -1,0 +1,37 @@
+import XCTest
+
+final class NavigationTests: XCTestCase {
+    @MainActor func testRestoreIsReachableWithoutConnectingClaude() {
+        let app = XCUIApplication()
+        app.launch()
+        XCTAssertTrue(app.buttons["Choose Claude Code Source…"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Choose Destination…"].exists)
+        XCTAssertTrue(app.buttons["Backup"].exists)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "~/.claude/projects")).firstMatch.exists)
+        XCTAssertFalse(app.buttons["Backup"].isEnabled)
+        XCTAssertFalse(app.buttons["Schedule…"].isEnabled)
+        app.radioButtons["Codex"].click()
+        XCTAssertTrue(app.buttons["Choose Codex Source…"].exists)
+        XCTAssertTrue(app.buttons["Choose Destination…"].exists)
+        XCTAssertTrue(app.buttons["Backup"].exists)
+        XCTAssertFalse(app.buttons["Backup"].isEnabled)
+        XCTAssertFalse(app.buttons["Add Desktop Sessions Folder…"].exists)
+        app.radioButtons["Antigravity"].click()
+        XCTAssertTrue(app.buttons["Choose Antigravity Source…"].exists)
+        XCTAssertTrue(app.buttons["Choose Destination…"].exists)
+        XCTAssertFalse(app.buttons["Backup"].isEnabled)
+        XCTAssertFalse(app.checkBoxes["Archived only"].exists)
+        app.buttons["Schedules"].click()
+        XCTAssertTrue(app.buttons["Refresh"].exists)
+        XCTAssertTrue(app.buttons["Enable Background Checks"].exists || app.buttons["Disable Background Checks"].exists)
+        app.buttons["Restore"].click()
+        XCTAssertTrue(app.buttons["Open Backup…"].exists)
+        XCTAssertFalse(app.buttons["Prepare Migration…"].exists)
+        XCTAssertFalse(app.buttons["Export Changes…"].exists)
+        XCTAssertFalse(app.buttons["Apply Changes…"].exists)
+        app.buttons["Plugins"].click()
+        XCTAssertTrue(app.staticTexts["Claude Code"].exists)
+        XCTAssertTrue(app.staticTexts["Codex"].exists)
+        XCTAssertTrue(app.staticTexts["Antigravity"].exists)
+    }
+}

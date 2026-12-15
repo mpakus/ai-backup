@@ -1,0 +1,55 @@
+name: AIBackup
+options:
+  deploymentTarget:
+    macOS: "14.0"
+packages:
+  BackupKit:
+    path: Packages/BackupKit
+targets:
+  AIBackup:
+    type: application
+    platform: macOS
+    sources:
+      - path: App
+        excludes: [Info.plist, AIBackup.entitlements]
+      - path: Services/org.aibackup.schedule.plist
+        buildPhase:
+          copyFiles:
+            destination: wrapper
+            subpath: Contents/Library/LaunchAgents
+    dependencies:
+      - package: BackupKit
+        product: BackupCore
+      - package: BackupKit
+        product: ClaudeCodeProvider
+      - package: BackupKit
+        product: CodexProvider
+      - package: BackupKit
+        product: CursorProvider
+      - package: BackupKit
+        product: AntigravityProvider
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.aibackup.mac
+        INFOPLIST_FILE: App/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/AIBackup.entitlements
+        SWIFT_VERSION: "6.0"
+  AIBackupUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources: [AppUITests]
+    dependencies:
+      - target: AIBackup
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: org.aibackup.mac.uitests
+        SWIFT_VERSION: "6.0"
+schemes:
+  AIBackup:
+    build:
+      targets:
+        AIBackup: all
+    test:
+      targets:
+        - AIBackupUITests

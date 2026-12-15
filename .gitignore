@@ -1,0 +1,13 @@
+.build/
+.swiftpm/
+DerivedData/
+dist/*
+!dist/AI-Backup-*-macOS-*.zip
+*.xcuserstate
+xcuserdata/
+docs/handoffs/_archive/
+*.aibackup
+*.aivault
+*.aivault-*
+*.aidelta
+.DS_Store
